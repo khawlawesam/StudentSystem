@@ -1,0 +1,188 @@
+﻿@page "/studentlist"
+@using StudentSystem.Services
+@using StudentSystem.Models
+@using StudentSystem.Interfaces
+@inject IStudentService StudentService
+<h3>إدارة الطلاب</h3>
+
+
+<div  class="mb-3">
+  <label class="from-select">فلترة حسب القسم : </label>
+  <select class = "form-select" @bind="selectedDepartmentId" @bind:after="OnFilterChanged">
+  <option value="">كل الأقسام</option>
+  @for(int i = 0; i < departments.Count; i++)
+  {
+      var dept= departments[i];
+    <option value="@dept.Id">@dept.Name</option>
+  }
+  </select>
+</div>
+<div class="mb-3">
+<button class="btn btn-primary" @onclick="LoadAllStudents"> عرض الكل </button>
+<button class="btn btn-success" @onclick="LoadTopStudents"> عرض الاوائل </button>
+</div>
+<div  class="card p-3 mb-4">
+<h5>@(isEditing ? "تعديل طالب" : "إضافة طالب")</h5>
+<div class="mb-2">
+    <label>اسم الطالب</label>
+    <input  type="text" class="form-control" @bind="currentStudent.Name" />
+</div>
+<div class="mb-2">
+    <label>رقم الصف</label>
+    <input  type="text" class="form-control" @bind="currentStudent.ClassRoom" />
+</div>
+<div class="mb-2">
+    <label>السنة الدراسية</label>
+    <input  type="text" class="form-control" @bind="currentStudent.AcademicYear" />
+</div>
+<div class="mb-2">
+    <label>الدرجة</label>
+    <input  type="number" step="0.1" class="form-control" @bind="currentStudent.Grade" />
+</div>
+<div class="mb-2">
+    <label>القسم</label>
+    <select class="form-select" @bind="currentStudent.DepartmentId">
+        @for(int i = 0; i < departments.Count; i++)
+        {
+            var dept= departments[i];
+            <option value="@dept.Id">@dept.Name</option>
+        }
+    </select>
+</div>
+<button class="btn btn-primary" @onclick="SaveStudent"> حفظ</button>
+@if(isEditing)
+{
+    <button class="btn btn-secondary ms-2" @onclick="CancelEdit"> إلغاء</button>
+}
+</div>
+<p><strong>العدد:</strong> @displayStudents.Count |<strong>المجموع:</strong> @totalGrade</p>
+<table class="table table-bordered tabel-striped">
+<thead>
+<tr>
+    <th>الاسم</th>
+    <th>رقم الصف</th> 
+    <th>السنة الدراسية</th>
+    <th>القسم</th>
+    <th>الدرجة</th>
+    <th>الإجراءات</th>
+</tr>
+
+</thead>
+<tbody>
+    @for(int i = 0; i < displayStudents.Count; i++)
+    {
+        var s = displayStudents[i];
+        <tr>
+            <td>@s.Name</td>
+
+            <td>@s.ClassRoom</td>
+            <td>@s.AcademicYear</td>
+            <td>@(s.Department != null ? s.Department.Name : "غير محدد")</td>
+            <td>@s.Grade</td>
+            <td>
+                <button class="btn btn-warning" @onclick="() => StartEdit(s)">تعديل</button>
+                <button class="btn btn-danger" @onclick="() => DeleteStudent(s.Id)">حذف</button>
+            </td>
+        </tr>
+    }
+</tbody>
+
+</table>
+
+
+@code {
+    private List<Student> displayStudents = new();
+    private List<Department> departments = new ();
+    private Student currentStudent = new();
+    private int selectedDepartmentId = 0;
+    private double totalGrade = 0;
+    private bool isEditing = false;
+
+    protected override void OnInitialized()
+    {
+
+        departments = StudentService.GetAllDepartments();
+        if(departments.Count > 0)
+        {
+            currentStudent.DepartmentId = departments[0].Id;
+        }
+        LoadAllStudents();
+
+    }
+    private void LoadAllStudents()
+    {
+        selectedDepartmentId = 0;
+        displayStudents = StudentService.GetAllStudents();
+        totalGrade= StudentService.GetTotalGrade(displayStudents);
+    }
+    private void OnFilterChanged()
+    {
+        if (selectedDepartmentId == 0)
+        {
+            displayStudents = StudentService.GetAllStudents();
+
+        }
+        else
+        {
+            displayStudents = StudentService.FilterByDepartment(selectedDepartmentId);
+        }
+        totalGrade = StudentService.GetTotalGrade(displayStudents);
+
+    }
+    private void LoadTopStudents()
+    {
+        displayStudents = StudentService.GetTopStudents();
+        totalGrade = StudentService.GetTotalGrade(displayStudents); 
+    }
+    private void SaveStudent()
+    {
+        if (string.IsNullOrEmpty(currentStudent.Name))
+        {
+            return;
+        }
+        if(isEditing)
+        {
+            StudentService.Edit(currentStudent);
+            isEditing = false;
+        }
+        else
+        {
+          StudentService.Add(currentStudent);  
+        }
+        ResetForm();
+        OnFilterChanged();
+
+    }
+    private void StartEdit(Student student)
+    {
+        currentStudent = new Student
+        {
+            Id = student.Id,
+            Name = student.Name,
+            ClassRoom = student.ClassRoom,
+            AcademicYear = student.AcademicYear,
+            Grade = student.Grade,
+            DepartmentId = student.DepartmentId
+        };
+        isEditing = true;
+    }
+    private void DeleteStudent(int studentId)
+    {
+        StudentService.Remove(studentId);
+        OnFilterChanged();
+    }
+    private void CancelEdit()
+    {
+        isEditing = false;
+        ResetForm();
+    }
+    private void ResetForm()
+    {
+        currentStudent = new Student();
+        if (departments.Count > 0)
+        {
+            currentStudent.DepartmentId = departments[0].Id;
+        }
+     
+    }
+}
